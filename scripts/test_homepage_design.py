@@ -29,6 +29,7 @@ CHIP_WORDING = {
     "bot-battle-station": "Free",
     "Waypost": "Preview",
     "Framegrade": "Preview",
+    "firstlight": "Free",
 }
 
 

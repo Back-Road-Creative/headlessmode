@@ -771,9 +771,10 @@ def test_the_products_are_ranked_in_the_storefront_order():
     ranks = {s["name"]: s.get("homepage_rank") for s in home_products()}
     assert ranks == {
         "Band Coach": 1, "Quiet Corners": 2, "rigscore": 3, "bot-battle-station": 4, "Waypost": 5, "Framegrade": 6,
+        "firstlight": 7,
     }
     assert [p.name for p in rendered_roster().products] == [
-        "Band Coach", "Quiet Corners", "rigscore", "bot-battle-station", "Waypost", "Framegrade",
+        "Band Coach", "Quiet Corners", "rigscore", "bot-battle-station", "Waypost", "Framegrade", "firstlight",
     ]
 
 
@@ -788,7 +789,8 @@ def test_driftless_is_not_advertised_on_the_homepage():
 def test_every_homepage_product_shows_its_area_label():
     homepage = built(HOMEPAGE).read_text()
     want = {"Band Coach": "Music", "Quiet Corners": "Maps", "rigscore": "Code",
-            "bot-battle-station": "Code", "Waypost": "Media", "Framegrade": "Media"}
+            "bot-battle-station": "Code", "Waypost": "Media", "Framegrade": "Media",
+            "firstlight": "Health"}
     assert {s["name"]: s.get("homepage_area") for s in home_products()} == want
     assert homepage.count("product-area") == len(want)
     for area in set(want.values()):

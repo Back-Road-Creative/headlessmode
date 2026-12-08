@@ -137,7 +137,18 @@
       "download": "https://github.com/Back-Road-Creative/firstlight/releases/latest",
       "download_label": "Download the files",
       "platforms": ["windows", "mac", "linux", "chromebook"],
-      "shipped": "2026-12"
+      "shipped": "2026-12",
+      "homepage": true,
+      "homepage_rank": 7,
+      "homepage_image": "firstlight/home.jpg",
+      "homepage_image_alt": "A sample firstlight email: subject line, the REST verdict with its reason, then the recovery and sleep lines",
+      "homepage_image_width": 800,
+      "homepage_image_height": 500,
+      "homepage_area": "Health",
+      "homepage_action": {
+        "label": "Download",
+        "href": "/firstlight/"
+      }
     },
     {
       "name": "Grant Platform",

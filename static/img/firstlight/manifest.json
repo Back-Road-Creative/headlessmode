@@ -1,0 +1,12 @@
+{
+  "product": "firstlight",
+  "images": {
+    "home.jpg": {
+      "source": "v1.0.0",
+      "captured_at": "2026-12-08T14:25:35Z",
+      "viewport": "800x500",
+      "scenario": "home page: the top-left 800x500 of docs/sample-email.png from the v1.0.0 tag (sha256 350d9db4f297095e553e54c39027fb664797ff6db81bce59fd5a096da87e3a0b), cropped without scaling; a briefing email made from the repository's synthetic test data, no real health data",
+      "alt": "A sample firstlight email: subject line, the REST verdict with its reason, then the recovery and sleep lines"
+    }
+  }
+}
