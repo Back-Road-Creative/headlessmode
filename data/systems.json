@@ -129,6 +129,15 @@
       "shipped": "2026-07"
     },
     {
+      "name": "firstlight",
+      "tier": "oss",
+      "blurb": "Emails a REST, EASY or GO verdict each morning by comparing last night's sleeping heart rate and sleep with your own normal, from an Android Health Connect export",
+      "link": "/firstlight/",
+      "repo": "https://github.com/Back-Road-Creative/firstlight",
+      "install": "git clone https://github.com/Back-Road-Creative/firstlight.git",
+      "shipped": "2026-12"
+    },
+    {
       "name": "Grant Platform",
       "tier": "product",
       "access": "engagement",

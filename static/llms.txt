@@ -14,6 +14,7 @@ Source is public for all of these; each on-site page's Documentation section say
 - [bot-battle-station](https://headlessmode.com/bot-battle-station/): A live wall screen for every Claude Code session on your machine: which need you, which are working, which wait on a job. Source: github.com/Back-Road-Creative/bot-battle-station.
 - [sun-track](https://headlessmode.com/sun-track/): Calculates solar elevation and golden-hour windows, and matches capture times to positions in GPX tracks. Source: github.com/Back-Road-Creative/sun-track.
 - [pycube-lut](https://headlessmode.com/pycube-lut/): Applies .cube LUTs, HALD CLUTs and 1D tone curves to NumPy images. Source: github.com/Back-Road-Creative/pycube-lut.
+- [firstlight](https://headlessmode.com/firstlight/): Emails a REST, EASY or GO verdict each morning by comparing last night's sleeping heart rate and sleep with your own normal, from an Android Health Connect export; it runs as a Google Apps Script in your own Google account. Source: github.com/Back-Road-Creative/firstlight.
 - [push-guard](https://github.com/Back-Road-Creative/push-guard): A client-side hook that blocks direct pushes to protected branches so changes go through pull requests.
 
 ## Products

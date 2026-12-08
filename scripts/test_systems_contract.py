@@ -619,6 +619,7 @@ def test_homepage_blurbs_are_the_canonical_plain_language_copy():
         "bot-battle-station": "A live wall screen for every Claude Code session on your machine: which need you, which are working, which wait on a job",
         "keycut": "Cuts and joins multiple video ranges, copying video by default and moving each start forward to the next keyframe",
         "pycube-lut": "Applies .cube LUTs, HALD CLUTs and 1D tone curves to NumPy images",
+        "firstlight": "Emails a REST, EASY or GO verdict each morning by comparing last night's sleeping heart rate and sleep with your own normal, from an Android Health Connect export",
         "redactcam": "Blurs faces, license plates and vehicle cabins in video, and checks cabin masks against a second detection pass before encoding",
         "sun-track": "Calculates solar elevation and golden-hour windows, and matches capture times to positions in GPX tracks",
         "rigscore": "Checks an AI development setup's configuration for security, consistency and governance problems",
