@@ -12,11 +12,25 @@ firstlight emails you each morning with one of three verdicts: REST, EASY or GO.
 
 ## What the email contains
 
-- **Verdict and rule.** The rule is printed, for example "under 6.0 h asleep" or "heart rate at least 2x your usual spread above normal, with a second signal".
-- **Recovery.** Last night's sleeping heart rate, your normal, and the values at which it counts as raised and strained.
-- **Sleep.** Time asleep and time in bed, net sleep debt over three nights, how much your bedtime varied this week, and a time to be asleep by tonight.
-- **Notes.** Yesterday's steps against your usual, a time zone change in the last five days, and your normal moving by 3 bpm or more in a month.
+The verdict is in the subject line, so the inbox list alone gives the answer. The email itself reads top to bottom:
+
+- **A coloured band** with the verdict (GO green, EASY amber, REST red), a few words on why and the date, then one line on what to do today.
+- **Three tiles.** Sleeping heart rate against your usual, hours asleep with deep and REM time, and sleep debt over three nights, each with a coloured dot and one word.
+- **The last 7 nights.** Heart rate and a sleep bar for each night, so a one-night blip and a trend look different. Letters under a night are your tags.
+- **Tonight's target** time to be asleep by.
+- **Red flags** when tagged or unexplained nights pile up. Each names its dates, and a tap on a date opens a page to tag what caused it.
 - **Buttons.** How you feel (Good, OK, Rough) and what was behind the night (Sick, Alcohol, Late meal, Stress, Travel). A tap opens a confirmation page in your Google account; nothing is recorded until you confirm.
+- **Details** for reference: time in bed, wake-ups, naps, blood oxygen, daytime resting heart rate, steps, active calories, distance and the rule that fired. None of them change the verdict.
+
+<img src="/img/firstlight/email.png" alt="A sample firstlight morning email: a red REST band, three tiles for heart rate, sleep and sleep debt, the last 7 nights, tonight's bedtime target, a red flag with a date to tag, the tag buttons and the details list" width="800" height="2280" loading="lazy">
+
+## Weekly summary
+
+On Monday mornings (the day is a setting) a second email covers the past 7 nights against the 7 before: how many mornings were GO, EASY and REST, averages for sleep, heart rate, steps and activity, your usual bedtime and wake time, weight, what each tag did to your heart rate, and how your mornings felt against the verdicts. That last table is the check on whether the thresholds suit you.
+
+<img src="/img/firstlight/weekly.png" alt="A sample firstlight weekly summary: counts of GO, EASY and REST mornings, a strip of the week's nights, averages against last week, sleep habits, body, what tags show and how mornings felt against the verdict" width="800" height="2074" loading="lazy">
+
+Both samples are drawn from the repository's synthetic test data.
 
 ## How the verdict is reached
 
@@ -24,7 +38,7 @@ Your normal is the median sleeping heart rate of your previous 30 nights. Nights
 
 REST needs a strained night plus a second signal: a raised night before it, blood oxygen 2 points below your usual, a very broken night, or a Sick tag. A strained night alone, an elevated night, under six hours asleep or four hours of sleep debt gives EASY. Anything else is GO. The previous day's activity is shown but never lowers the verdict.
 
-Tags are counted as well as excluded. A red flag goes at the top of the email after three Alcohol nights in a week or two separate Sick bouts in a month. It also appears when more than a third of recent nights are excluded, or after three untagged spikes in two weeks.
+Tags are counted as well as excluded. A red flag appears after three Alcohol nights in a week or two separate Sick bouts in a month. It also appears when more than a third of recent nights are excluded, or after three untagged spikes in two weeks.
 
 ## Determinism and privacy
 
@@ -36,7 +50,7 @@ The same export and the same tags produce the same email, word for word: the scr
 - A watch or ring whose app writes sleep and heart rate to Health Connect.
 - A Google account. Apps Script's free quotas cover one email a day.
 
-Setup takes about 15 minutes: turn on the daily export, paste two files into a new Apps Script project, run `setup`, and deploy the web app that serves the buttons. The steps are in the [setup guide](https://github.com/Back-Road-Creative/firstlight/blob/main/docs/SETUP.md).
+Setup takes about 10 minutes: turn on the daily export, paste three files into a new Apps Script project, deploy the web app that serves the buttons, and run `setup`. Setup emails a checklist of what it found, then your first briefing. Updates replace `Code.gs` only; your settings stay in `Config.gs`. The steps are in the [setup guide](https://github.com/Back-Road-Creative/firstlight/blob/main/docs/SETUP.md).
 
 ## Limits
 

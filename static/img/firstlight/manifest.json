@@ -2,11 +2,25 @@
   "product": "firstlight",
   "images": {
     "home.jpg": {
-      "source": "v1.0.0",
-      "captured_at": "2026-12-08T14:25:35Z",
+      "source": "v1.1.0",
+      "captured_at": "2026-12-08T15:46:42Z",
       "viewport": "800x500",
-      "scenario": "home page: the top-left 800x500 of docs/sample-email.png from the v1.0.0 tag (sha256 350d9db4f297095e553e54c39027fb664797ff6db81bce59fd5a096da87e3a0b), cropped without scaling; a briefing email made from the repository's synthetic test data, no real health data",
-      "alt": "A sample firstlight email: subject line, the REST verdict with its reason, then the recovery and sleep lines"
+      "scenario": "home page: the top-left 800x500 of email.png (docs/sample-email.png from the v1.1.0 tag (sha256 01d5ab72856522cbb029c7d43fd7f4bc63f618385c8714116a1885486001d958)), cropped without scaling; made from the repository's synthetic test data, no real health data",
+      "alt": "A sample firstlight email: a red REST band, the line on what to do, and the Heart, Sleep and debt tiles"
+    },
+    "email.png": {
+      "source": "v1.1.0",
+      "captured_at": "2026-12-08T15:46:42Z",
+      "viewport": "800x2280",
+      "scenario": "docs/sample-email.png from the v1.1.0 tag (sha256 01d5ab72856522cbb029c7d43fd7f4bc63f618385c8714116a1885486001d958), copied unchanged: the morning email drawn by tools/sample-images.js from the synthetic test data, no real health data",
+      "alt": "A sample firstlight morning email: a red REST band, three tiles for heart rate, sleep and sleep debt, the last 7 nights, tonight's bedtime target, a red flag with a date to tag, the tag buttons and the details list"
+    },
+    "weekly.png": {
+      "source": "v1.1.0",
+      "captured_at": "2026-12-08T15:46:42Z",
+      "viewport": "800x2074",
+      "scenario": "docs/sample-weekly.png from the v1.1.0 tag (sha256 51cf75287a1a4c5e1ae40a1276115e4be7e7bd84c81f6e36348469f7f8e4ddd9), copied unchanged: the weekly summary drawn by tools/sample-images.js from the synthetic test data, no real health data",
+      "alt": "A sample firstlight weekly summary: counts of GO, EASY and REST mornings, a strip of the week's nights, averages against last week, sleep habits, body, what tags show and how mornings felt against the verdict"
     }
   }
 }
