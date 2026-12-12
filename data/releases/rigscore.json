@@ -3,22 +3,34 @@
   "name": "rigscore",
   "release_source": "github-release",
   "source_repo": "Back-Road-Creative/rigscore",
-  "version": "2.2.0",
-  "released_at": "2026-07-19T02:57:28Z",
-  "release_url": "https://github.com/Back-Road-Creative/rigscore/releases/tag/v2.2.0",
-  "source_ref": "v2.2.0",
+  "version": "2.3.0",
+  "released_at": "2026-10-27T15:14:33Z",
+  "release_url": "https://github.com/Back-Road-Creative/rigscore/releases/tag/v2.3.0",
+  "source_ref": "v2.3.0",
   "assets": {
-    "rigscore-2.2.0.tgz": {
-      "url": "https://github.com/Back-Road-Creative/rigscore/releases/download/v2.2.0/rigscore-2.2.0.tgz",
-      "sha256": "3b1fa4a14ec2d96bd856485a96938e8696d13921ad26a73b313e7d34fd5950aa"
+    "rigscore-2.3.0-node.tar.gz": {
+      "url": "https://github.com/Back-Road-Creative/rigscore/releases/download/v2.3.0/rigscore-2.3.0-node.tar.gz",
+      "sha256": "a661745629fbcb516c32b9952169427e54dca057b8af267560381070d99419e7"
+    },
+    "rigscore-2.3.0-node.zip": {
+      "url": "https://github.com/Back-Road-Creative/rigscore/releases/download/v2.3.0/rigscore-2.3.0-node.zip",
+      "sha256": "ee2209d628d6a369aafa6b1ee23c259a92dc2306cdeed366c4e54dc3cb1234a3"
+    },
+    "rigscore-2.3.0.tgz": {
+      "url": "https://github.com/Back-Road-Creative/rigscore/releases/download/v2.3.0/rigscore-2.3.0.tgz",
+      "sha256": "a134a04ca8de6609d741b385de47c654a7f3df107bbc2ebc888b1cbd5ed08ff1"
     },
     "rigscore-facts.json": {
-      "url": "https://github.com/Back-Road-Creative/rigscore/releases/download/v2.2.0/rigscore-facts.json",
-      "sha256": "d137723e00ffc6a639006b2fb6995bee601f8f489d49727b58851c911662ec2a"
+      "url": "https://github.com/Back-Road-Creative/rigscore/releases/download/v2.3.0/rigscore-facts.json",
+      "sha256": "4d70c6ed63623f7b7e189a88c62a8bd4b196322a9eb053280965ef87b0b2ef8f"
     },
     "sbom.cdx.json": {
-      "url": "https://github.com/Back-Road-Creative/rigscore/releases/download/v2.2.0/sbom.cdx.json",
-      "sha256": "3fee4b62563d11669572e29dd2d78e4941c80cff4694c514b161b09f2fc73a17"
+      "url": "https://github.com/Back-Road-Creative/rigscore/releases/download/v2.3.0/sbom.cdx.json",
+      "sha256": "8555d12b2e9f65979732ca6a56c917356f91b271fa9c3ff109be5c071d669d7f"
+    },
+    "SHA256SUMS.txt": {
+      "url": "https://github.com/Back-Road-Creative/rigscore/releases/download/v2.3.0/SHA256SUMS.txt",
+      "sha256": "309521b00ef727184ca0b20146d01a0089261d2528a43eb6ff7cc87e5fe522c2"
     }
   },
   "demo": null,
