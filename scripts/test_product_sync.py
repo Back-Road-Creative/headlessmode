@@ -538,6 +538,21 @@ def test_product_sync_includes_both_tagged_products():
     assert "source_commit" in resolve  # a moved tag must not silently pass as current
 
 
+def test_product_sync_covers_every_released_product():
+    """drift-sentinel's product-drift job checks every data/releases/<slug>.json
+    whose release_source is a GitHub release or tag. A product the sync matrix
+    leaves out is never updated, so the sentinel stays red with nothing to fix it
+    (rigscore sat at 2.2.0 against v2.3.0 from 2026-10-27 until this test)."""
+    workflow = yaml.safe_load(PRODUCT_SYNC_YML.read_text())
+    synced = {row["slug"] for row in workflow["jobs"]["sync"]["strategy"]["matrix"]["include"]}
+    released = {
+        path.stem
+        for path in (REPO_ROOT / "data" / "releases").glob("*.json")
+        if json.loads(path.read_text()).get("release_source") in ("github-release", "github-tag")
+    }
+    assert released - synced == set(), f"products the sync never updates: {sorted(released - synced)}"
+
+
 @pytest.mark.parametrize("stored_commit,expected_skip", [("a" * 40, "true"), ("b" * 40, "false")])
 def test_workflow_resolves_tag_and_detects_a_moved_tag(tmp_path, stored_commit, expected_skip):
     fixture = tmp_path / "tags.json"

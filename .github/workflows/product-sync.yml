@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       product:
-        description: 'Limit to one product slug (band-coach, driftless, waypost, framegrade). Empty = all.'
+        description: 'Limit to one product slug (band-coach, driftless, waypost, framegrade, rigscore). Empty = all.'
         type: string
         default: ''
       tag:
@@ -61,6 +61,10 @@ jobs:
             test_files: scripts/test_release_data.py
           - slug: framegrade
             source_repo: Back-Road-Creative/framegrade
+            asset_pattern: ''
+            test_files: scripts/test_release_data.py
+          - slug: rigscore
+            source_repo: Back-Road-Creative/rigscore
             asset_pattern: ''
             test_files: scripts/test_release_data.py
     steps:
