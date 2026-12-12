@@ -1,0 +1,26 @@
+{
+  "product": "firstlight",
+  "images": {
+    "home.jpg": {
+      "source": "v1.2.0",
+      "captured_at": "2026-12-09T15:30:00Z",
+      "viewport": "800x500",
+      "scenario": "home page: the top-left 800x500 of email.png (docs/sample-email.png from the v1.2.0 tag (sha256 67ae777809b91dd96db985d3c100b806971523a08567ce177e983e91f597bca3)), cropped without scaling; made from the repository's synthetic test data, no real health data",
+      "alt": "A sample firstlight email: a red REST band, the line on what to do, and the Heart, Sleep and debt tiles"
+    },
+    "email.png": {
+      "source": "v1.2.0",
+      "captured_at": "2026-12-09T15:30:00Z",
+      "viewport": "800x2392",
+      "scenario": "docs/sample-email.png from the v1.2.0 tag (sha256 67ae777809b91dd96db985d3c100b806971523a08567ce177e983e91f597bca3), copied unchanged: the morning email drawn by tools/sample-images.js from the synthetic test data, no real health data",
+      "alt": "A sample firstlight morning email: a red REST band, three tiles for heart rate, sleep and sleep debt, the last 7 nights, tonight's bedtime target, a red flag with a date to tag, the tag buttons and the details list, including heart-rate coverage and night-time dip"
+    },
+    "weekly.png": {
+      "source": "v1.2.0",
+      "captured_at": "2026-12-09T15:30:00Z",
+      "viewport": "800x2670",
+      "scenario": "docs/sample-weekly.png from the v1.2.0 tag (sha256 73df9909da81ef5eac2c5767a391ef4364c484e8ee600955334ebfe8d1354025), copied unchanged: the weekly summary drawn by tools/sample-images.js from the synthetic test data, no real health data",
+      "alt": "A sample firstlight weekly summary: counts of GO, EASY and REST mornings, a strip of the week's nights, averages against last week, sleep habits, activity, body, what 90 days of tags show and how mornings felt against the verdict"
+    }
+  }
+}
