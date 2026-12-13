@@ -55,6 +55,34 @@ DEMO_SOURCE=""
 DEMO_ANCHOR=""
 DEMO_PAGES=""
 
+# A downloaded asset must match the sha256 digest GitHub records for it in the
+# release payload, which the workflow fetches by API apart from the download
+# (SA-021 / T-27). Checked before anything is extracted or overwritten.
+if [ -n "$ASSET_PATH" ]; then
+  [ -f "$ASSET_PATH" ] || { echo "error: asset not found: $ASSET_PATH" >&2; exit 1; }
+  PS_RELEASE_JSON="$RELEASE_JSON" PS_ASSET_PATH="$ASSET_PATH" python3 - <<'PY'
+import hashlib
+import json
+import os
+import sys
+
+asset_path = os.environ["PS_ASSET_PATH"]
+name = os.path.basename(asset_path)
+with open(os.environ["PS_RELEASE_JSON"], encoding="utf-8") as f:
+    payload = json.load(f)
+entry = next((a for a in payload.get("assets", []) if a.get("name") == name), None)
+digest = (entry or {}).get("digest")
+if not isinstance(digest, str) or not digest.startswith("sha256:"):
+    sys.exit(f"error: release payload has no sha256 digest for {name}; refusing an unverified asset")
+h = hashlib.sha256()
+with open(asset_path, "rb") as af:
+    for chunk in iter(lambda: af.read(65536), b""):
+        h.update(chunk)
+if h.hexdigest() != digest[len("sha256:"):]:
+    sys.exit(f"error: {name} sha256 {h.hexdigest()} does not match the release digest {digest}")
+PY
+fi
+
 if [ "$SLUG" = "driftless" ]; then
   [ -n "$ASSET_PATH" ] || { echo "error: driftless requires --asset <tarball>" >&2; exit 1; }
   [ -f "$ASSET_PATH" ] || { echo "error: asset not found: $ASSET_PATH" >&2; exit 1; }

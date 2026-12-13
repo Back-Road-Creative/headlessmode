@@ -70,15 +70,27 @@ jobs:
     steps:
       - name: Skip this matrix entry if the dispatch named a different product
         id: gate
+        # Dispatch values are caller-chosen text: they reach the shell only
+        # through env and must match a strict pattern (SA-021 / T-27).
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PRODUCT: ${{ inputs.product }}
+          PAYLOAD_PRODUCT: ${{ github.event.client_payload.product }}
+          SLUG: ${{ matrix.slug }}
         run: |
           set -euo pipefail
           WANT=""
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            WANT="${{ inputs.product }}"
-          elif [ "${{ github.event_name }}" = "repository_dispatch" ]; then
-            WANT="${{ github.event.client_payload.product }}"
+          if [ "${EVENT_NAME:-}" = "workflow_dispatch" ]; then
+            WANT="${INPUT_PRODUCT:-}"
+          elif [ "${EVENT_NAME:-}" = "repository_dispatch" ]; then
+            WANT="${PAYLOAD_PRODUCT:-}"
           fi
-          if [ -n "$WANT" ] && [ "$WANT" != "${{ matrix.slug }}" ]; then
+          PRODUCT_RE='^[a-z0-9-]{0,40}$'
+          if ! [[ "$WANT" =~ $PRODUCT_RE ]]; then
+            echo "::error::product must match $PRODUCT_RE — refusing the dispatch" >&2
+            exit 1
+          fi
+          if [ -n "$WANT" ] && [ "$WANT" != "$SLUG" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -94,13 +106,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ matrix.source_repo }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          PAYLOAD_TAG: ${{ github.event.client_payload.tag }}
         run: |
           set -euo pipefail
+          # One pattern for the requested tag and the tag the API returns: the
+          # tag feeds later steps' env, a branch name and a PR title.
+          TAG_RE='^v?[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$'
           TAG_INPUT=""
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG_INPUT="${{ inputs.tag }}"
-          elif [ "${{ github.event_name }}" = "repository_dispatch" ]; then
-            TAG_INPUT="${{ github.event.client_payload.tag }}"
+          if [ "${EVENT_NAME:-}" = "workflow_dispatch" ]; then
+            TAG_INPUT="${INPUT_TAG:-}"
+          elif [ "${EVENT_NAME:-}" = "repository_dispatch" ]; then
+            TAG_INPUT="${PAYLOAD_TAG:-}"
+          fi
+          if [ -n "$TAG_INPUT" ] && ! [[ "$TAG_INPUT" =~ $TAG_RE ]]; then
+            echo "::error::tag must match $TAG_RE — refusing the dispatch" >&2
+            exit 1
           fi
           HAVE=$(jq -r '.version // ""' "data/releases/${{ matrix.slug }}.json")
           SOURCE=$(jq -r '.release_source' "data/releases/${{ matrix.slug }}.json")
@@ -122,6 +144,10 @@ jobs:
             exit 1
           fi
           TAG=$(jq -r .tag_name release.json)
+          if ! [[ "$TAG" =~ $TAG_RE ]]; then
+            echo "::error::release tag_name does not match $TAG_RE — refusing to sync it" >&2
+            exit 1
+          fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
           VERSION="${TAG#v}"
@@ -141,9 +167,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ matrix.source_repo }}
           TAG: ${{ steps.release.outputs.tag }}
+          ASSET_PATTERN: ${{ matrix.asset_pattern }}
         run: |
           set -euo pipefail
-          ASSET=$(python3 -c "print('${{ matrix.asset_pattern }}'.format(tag='$TAG'))")
+          # bin/product-sync.sh checks this file against the release's own
+          # sha256 digest in release.json (fetched by the API, not with it).
+          ASSET="${ASSET_PATTERN//\{tag\}/$TAG}"
           gh release download "$TAG" --repo "$REPO" --pattern "$ASSET" --output "$ASSET" --clobber
           echo "ASSET_PATH=$ASSET" >> "$GITHUB_ENV"
 

@@ -10,6 +10,7 @@ sha256, source, stylesheets). No network, nothing under _active/ touched.
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import tarfile
@@ -54,7 +55,8 @@ def _release_payload(tag: str, assets: list[dict]) -> dict:
         "published_at": f"2026-02-{tag[-1]}T00:00:00Z",
         "html_url": f"https://github.com/Back-Road-Creative/band-coach/releases/tag/{tag}",
         "assets": [
-            {"name": a["name"], "browser_download_url": f"https://example.invalid/{tag}/{a['name']}"}
+            {"name": a["name"], "browser_download_url": f"https://example.invalid/{tag}/{a['name']}",
+             **({"digest": a["digest"]} if "digest" in a else {})}
             for a in assets
         ],
     }
@@ -113,12 +115,12 @@ def test_sha256_comes_from_release_digest_when_not_downloaded(tmp_path: Path, re
     assert assets["other.zip"]["sha256"] is None
 
 
-def test_local_hash_wins_over_release_digest(tmp_path: Path, releases_dir: Path) -> None:
+def test_downloaded_asset_hash_is_recorded_when_it_matches_the_digest(tmp_path: Path, releases_dir: Path) -> None:
     asset = tmp_path / "band-coach.html"
     asset.write_text("<html></html>", encoding="utf-8")
     payload = tmp_path / "release.json"
     body = _release_payload("v1.9.0", [{"name": "band-coach.html"}])
-    body["assets"][0]["digest"] = "sha256:" + "b" * 64
+    body["assets"][0]["digest"] = "sha256:" + _sha256(asset)
     _write_json(payload, body)
 
     done = _run(
@@ -129,6 +131,26 @@ def test_local_hash_wins_over_release_digest(tmp_path: Path, releases_dir: Path)
 
     assets = json.loads((releases_dir / "band-coach.json").read_text(encoding="utf-8"))["assets"]
     assert assets["band-coach.html"]["sha256"] == _sha256(asset)
+
+
+def test_downloaded_asset_that_differs_from_the_digest_is_refused(tmp_path: Path, releases_dir: Path) -> None:
+    """Before T-27 the local hash silently won over a mismatched digest, so a
+    swapped download was recorded as genuine."""
+    asset = tmp_path / "band-coach.html"
+    asset.write_text("<html></html>", encoding="utf-8")
+    payload = tmp_path / "release.json"
+    body = _release_payload("v1.9.0", [{"name": "band-coach.html"}])
+    body["assets"][0]["digest"] = "sha256:" + "b" * 64
+    _write_json(payload, body)
+    before = (releases_dir / "band-coach.json").read_text(encoding="utf-8")
+
+    done = _run(
+        "band-coach", "v1.9.0", "--release-json", str(payload),
+        "--releases-dir", str(releases_dir), "--asset", str(asset),
+    )
+    assert done.returncode != 0
+    assert "does not match the release digest" in done.stderr
+    assert (releases_dir / "band-coach.json").read_text(encoding="utf-8") == before
 
 
 def test_unknown_keys_preserved(tmp_path: Path, releases_dir: Path) -> None:
@@ -263,7 +285,7 @@ def test_driftless_version_bump_updates_demo(tmp_path: Path, driftless_releases_
     demo_dir = tmp_path / "demo" / "driftless"
     tarball = _make_driftless_tarball(tmp_path, "v0.6.2", manifest_source="v0.6.2")
     payload = tmp_path / "release.json"
-    _write_json(payload, _release_payload("v0.6.2", [{"name": tarball.name}]))
+    _write_json(payload, _release_payload("v0.6.2", [{"name": tarball.name, "digest": "sha256:" + _sha256(tarball)}]))
 
     done = _run(
         "driftless", "v0.6.2",
@@ -291,7 +313,7 @@ def test_driftless_tag_manifest_mismatch_fails(tmp_path: Path, driftless_release
     # we're syncing to — a build that doesn't match its release.
     tarball = _make_driftless_tarball(tmp_path, "v0.6.2", manifest_source="v0.6.1")
     payload = tmp_path / "release.json"
-    _write_json(payload, _release_payload("v0.6.2", [{"name": tarball.name}]))
+    _write_json(payload, _release_payload("v0.6.2", [{"name": tarball.name, "digest": "sha256:" + _sha256(tarball)}]))
 
     done = _run(
         "driftless", "v0.6.2",
@@ -380,19 +402,13 @@ def test_drift_sentinel_yml_still_parses() -> None:
 
 def _resolve_step_script() -> str:
     """The `run:` script of the 'Resolve the target release' step, with the
-    workflow expressions it uses rendered for a scheduled run."""
+    matrix slug rendered. Dispatch values arrive through env (EVENT_NAME,
+    INPUT_TAG, PAYLOAD_TAG); left unset, the script runs as a scheduled run."""
     with open(PRODUCT_SYNC_YML, encoding="utf-8") as f:
         doc = yaml.safe_load(f)
     steps = doc["jobs"]["sync"]["steps"]
     step = next(s for s in steps if s.get("name") == "Resolve the target release")
-    script = step["run"]
-    for expr, value in {
-        "${{ github.event_name }}": "schedule",
-        "${{ inputs.tag }}": "",
-        "${{ github.event.client_payload.tag }}": "",
-        "${{ matrix.slug }}": "driftless",
-    }.items():
-        script = script.replace(expr, value)
+    script = step["run"].replace("${{ matrix.slug }}", "driftless")
     assert "${{" not in script, f"unrendered expression in resolve step: {script}"
     return script
 
@@ -671,3 +687,123 @@ def test_rigscore_facts_sync_closes_older_release_prs(tmp_path: Path) -> None:
         "64 release/framegrade/v0.3.14\n",
     )
     assert [c.split()[2] for c in closes] == ["61"], closes
+
+
+# ---- T-27 (SA-021): untrusted dispatch values never reach a shell as code ----
+# A workflow_dispatch input or a repository_dispatch payload is text a caller
+# chose. Interpolated with ${{ }} into `run:`, it becomes shell source before
+# bash parses it, so a quote in a tag ends the string and the rest runs on the
+# runner. Every such value goes through `env:` and a strict pattern instead.
+
+UNTRUSTED_EXPR = re.compile(r"\$\{\{\s*(inputs\.|github\.event\.|github\.head_ref)")
+
+
+def test_no_workflow_interpolates_dispatch_values_into_run() -> None:
+    offenders = []
+    for path in sorted(WORKFLOW_DIR.glob("*.yml")):
+        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for job_name, job in (doc.get("jobs") or {}).items():
+            for step in job.get("steps") or []:
+                if UNTRUSTED_EXPR.search(step.get("run") or ""):
+                    offenders.append(f"{path.name}:{job_name}:{step.get('name')}")
+    assert offenders == [], f"move these values into env: and validate them: {offenders}"
+
+
+GATE_STEP = "Skip this matrix entry if the dispatch named a different product"
+RESOLVE_STEP = "Resolve the target release"
+
+
+def _step_script(name: str) -> str:
+    doc = yaml.safe_load(PRODUCT_SYNC_YML.read_text(encoding="utf-8"))
+    step = next(s for s in doc["jobs"]["sync"]["steps"] if s.get("name") == name)
+    return step["run"].replace("${{ matrix.slug }}", "driftless")
+
+
+def _run_step(tmp_path: Path, name: str, env: dict) -> tuple[subprocess.CompletedProcess, Path]:
+    output = tmp_path / "github_output"
+    output.touch()
+    work = tmp_path / "work"
+    (work / "data" / "releases").mkdir(parents=True, exist_ok=True)
+    shutil.copy(REPO_ROOT / "data" / "releases" / "driftless.json", work / "data" / "releases" / "driftless.json")
+    full_env = {"PATH": "/usr/bin:/bin", "GITHUB_OUTPUT": str(output), "SLUG": "driftless", **env}
+    proc = subprocess.run(["bash", "-c", _step_script(name)], cwd=work, env=full_env,
+                          capture_output=True, text=True, timeout=30)
+    return proc, output
+
+
+HOSTILE = ['x"; touch pwned; #', "$(touch pwned)", "v1.0.0\nskip=false", "../../etc", "a b"]
+
+
+@pytest.mark.parametrize("value", HOSTILE)
+@pytest.mark.parametrize("event,var", [("workflow_dispatch", "INPUT_PRODUCT"),
+                                       ("repository_dispatch", "PAYLOAD_PRODUCT")])
+def test_gate_refuses_a_product_outside_the_pattern(tmp_path: Path, value, event, var) -> None:
+    proc, output = _run_step(tmp_path, GATE_STEP, {"EVENT_NAME": event, var: value})
+    assert proc.returncode != 0, proc.stdout + proc.stderr
+    assert not (tmp_path / "work" / "pwned").exists()
+    assert "skip=" not in output.read_text()
+
+
+@pytest.mark.parametrize("want,expected", [("", "false"), ("driftless", "false"), ("waypost", "true")])
+def test_gate_still_selects_the_named_product(tmp_path: Path, want, expected) -> None:
+    proc, output = _run_step(tmp_path, GATE_STEP, {"EVENT_NAME": "workflow_dispatch", "INPUT_PRODUCT": want})
+    assert proc.returncode == 0, proc.stderr
+    assert output.read_text().strip() == f"skip={expected}"
+
+
+@pytest.mark.parametrize("value", HOSTILE)
+@pytest.mark.parametrize("event,var", [("workflow_dispatch", "INPUT_TAG"),
+                                       ("repository_dispatch", "PAYLOAD_TAG")])
+def test_resolve_refuses_a_tag_outside_the_pattern(tmp_path: Path, value, event, var) -> None:
+    proc, output = _run_step(tmp_path, RESOLVE_STEP,
+                             {"EVENT_NAME": event, var: value, "REPO": "Back-Road-Creative/driftless"})
+    assert proc.returncode != 0, proc.stdout + proc.stderr
+    assert not (tmp_path / "work" / "pwned").exists()
+    assert "tag=" not in output.read_text()
+
+
+def test_resolve_refuses_a_hostile_tag_name_from_the_api(tmp_path: Path) -> None:
+    """The resolved tag feeds later steps' env, branch names and PR titles: it
+    is held to the same pattern even when it comes back from the API."""
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    (fake_bin / "gh").write_text("#!/usr/bin/env bash\necho '{\"tag_name\": \"v1;touch pwned\"}'\n")
+    (fake_bin / "gh").chmod(0o755)
+    proc, output = _run_step(tmp_path, RESOLVE_STEP, {
+        "PATH": f"{fake_bin}:/usr/bin:/bin", "EVENT_NAME": "schedule", "REPO": "Back-Road-Creative/driftless"})
+    assert proc.returncode != 0, proc.stdout + proc.stderr
+    assert "tag=" not in output.read_text()
+
+
+def test_asset_name_is_built_without_interpolating_the_tag_into_code() -> None:
+    script = _step_script("Download the release asset")
+    assert "${{" not in script, script
+    assert "'$TAG'" not in script
+
+
+def test_driftless_asset_with_wrong_digest_is_refused_before_extract(tmp_path: Path, driftless_releases_dir: Path) -> None:
+    demo_dir = tmp_path / "demo" / "driftless"
+    demo_dir.mkdir(parents=True)
+    (demo_dir / "keep.html").write_text("current demo", encoding="utf-8")
+    tarball = _make_driftless_tarball(tmp_path, "v0.6.2", manifest_source="v0.6.2")
+    payload = tmp_path / "release.json"
+    _write_json(payload, _release_payload("v0.6.2", [{"name": tarball.name, "digest": "sha256:" + "0" * 64}]))
+
+    done = _run("driftless", "v0.6.2", "--release-json", str(payload), "--asset", str(tarball),
+                "--releases-dir", str(driftless_releases_dir), "--demo-dir", str(demo_dir))
+    assert done.returncode != 0
+    assert "sha256" in (done.stdout + done.stderr)
+    assert (demo_dir / "keep.html").read_text(encoding="utf-8") == "current demo"
+
+
+def test_driftless_asset_without_a_release_digest_is_refused(tmp_path: Path, driftless_releases_dir: Path) -> None:
+    demo_dir = tmp_path / "demo" / "driftless"
+    tarball = _make_driftless_tarball(tmp_path, "v0.6.2", manifest_source="v0.6.2")
+    payload = tmp_path / "release.json"
+    _write_json(payload, _release_payload("v0.6.2", [{"name": tarball.name}]))
+
+    done = _run("driftless", "v0.6.2", "--release-json", str(payload), "--asset", str(tarball),
+                "--releases-dir", str(driftless_releases_dir), "--demo-dir", str(demo_dir))
+    assert done.returncode != 0
+    assert "digest" in (done.stdout + done.stderr)
+    assert not (demo_dir / "manifest.json").exists()
