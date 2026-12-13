@@ -10,7 +10,7 @@
 #
 # Same conventions as rigscore-facts-sync.yml: branch force-pushed so a
 # re-run updates an open PR in place, one tracking issue per product on
-# failure, self-hosted `quick` lane (a handful of API calls + one script run).
+# failure, the `quick` lane (a handful of API calls + one script run).
 
 name: product-sync
 
@@ -41,7 +41,7 @@ permissions:
 
 jobs:
   sync:
-    runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '["self-hosted","quick"]') }}
+    runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '"ubuntu-latest"') }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
