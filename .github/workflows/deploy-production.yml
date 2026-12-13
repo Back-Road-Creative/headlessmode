@@ -34,7 +34,7 @@ permissions:
 
 jobs:
   build-validate-deploy:
-    runs-on: ${{ fromJSON(vars.HM_RUNNER || '["self-hosted","heavy"]') }}
+    runs-on: ${{ fromJSON(vars.HM_RUNNER || '"ubuntu-latest"') }}
     # 39 recorded runs on a quiet box: p50 8m38s, max 10m17s. The box is shared, and on
     # 2026-09-20 at load 31-64 two runs hit the old 30-minute bound (30m21s, 30m32s).
     # GitHub reports an expired timeout as `cancelled`, which suspended the merge robot

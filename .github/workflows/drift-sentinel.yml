@@ -15,16 +15,13 @@ name: Drift Sentinel
 # drift snapshot. While the same drift persists the run still fails — red every day — but
 # it stops restating itself on the issue.
 #
-# Runs on the self-hosted `quick` lane. The original intent was ubuntu-latest, so a
-# deploy-staleness backstop would not depend on the same box whose failure it is meant
-# to catch; that ended when the repo moved off GitHub-hosted runners (a0d2d1af,
-# 2026-08-28) for want of purchased minutes, and this comment described a runner the
-# workflow no longer used. The residual risk is real and unfixed: if the box is down,
-# this sentinel does not run to say so. What the `quick` label does fix is the reverse
-# hazard — a bare `runs-on: self-hosted` matches every runner by superset, including
+# Runs on the `quick` lane (HM_RUNNER_QUICK, `ubuntu-latest` while unset). On a
+# GitHub-hosted runner a deploy-staleness backstop does not depend on the box whose
+# failure it is meant to catch. If the variable ever names a self-hosted lane, keep
+# its label: a bare `self-hosted` matches every runner by superset, including
 # wsl2-runner, reserved (label `gms-video`) for the 25-30 minute GoMoveShift video
-# suite. This job only makes a few API calls and opens an issue, so it belongs on the
-# `quick` runner and leaves the 2-runner `heavy` pool alone.
+# suite. This job only makes a few API calls and opens an issue, so it never belongs
+# on the `heavy` lane.
 #
 # Mid-cycle policy (C2-mid-cycle): the site tracks RELEASED versions only. Merges to
 # product `main` between releases intentionally do NOT update the site; this sentinel
@@ -54,7 +51,7 @@ env:
 
 jobs:
   drift-sentinel:
-    runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '["self-hosted","quick"]') }}
+    runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '"ubuntu-latest"') }}
     # 57 recorded runs: p50 9s, max 24s. 10 minutes is >20x the worst one, so a
     # slow GitHub API call cannot trip it, and a wedged job frees one of the two
     # `quick` runners inside a scheduling cycle instead of holding it for 24h
@@ -357,7 +354,7 @@ jobs:
   # every product with a data/releases/<slug>.json (unit H12a's contract),
   # so a missed release on ANY product is caught, not just rigscore's.
   product-drift:
-    runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '["self-hosted","quick"]') }}
+    runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '"ubuntu-latest"') }}
     timeout-minutes: 10
     steps:
       - name: Checkout site (committed data/releases/*.json)

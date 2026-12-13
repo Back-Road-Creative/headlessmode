@@ -656,26 +656,27 @@ carrying every column, and each value draws the heading standing above it, which
 `labelCells()` stamps from the table's own header row. It fails if a phone hides a
 measure the filters can still set, if a card label stops matching its column, or if
 those labels leak onto a desktop width where the heading already says the same thing.
-`pr-ci.yml` runs on the self-hosted runner (no purchased GitHub-hosted
-minutes) and refuses to run for pull requests from forks. Every job names a
-runner lane rather than a bare `self-hosted`, because GitHub matches
-labels as a superset and a bare request also matches wsl2-runner, the runner
-reserved (label `gms-video`) for the GoMoveShift video suite: the three build
-workflows (`pr-ci.yml`'s `pr-ci`, `deploy-staging.yml`, `deploy-production.yml`) take
-the heavy lane, `[self-hosted, heavy]`, and every other job (the `pr-ci.yml`
-`scope`, `site-audit` and `result` jobs, `drift-sentinel.yml`,
-`product-sync.yml`, `rigscore-facts-sync.yml`) takes the quick lane,
-`[self-hosted, quick]`. The lane is not written into `runs-on`; it is the fallback of a
-repository variable, so the runner can change without a code change:
+`pr-ci.yml` refuses to run for pull requests from forks. Every job reads its
+runner from a lane variable: the three build workflows (`pr-ci.yml`'s `pr-ci`,
+`deploy-staging.yml`, `deploy-production.yml`) read the heavy lane, `HM_RUNNER`, and
+every other job (the `pr-ci.yml` `scope`, `site-audit` and `result` jobs,
+`drift-sentinel.yml`, `product-freshness.yml`, `product-sync.yml`,
+`rigscore-facts-sync.yml`) reads the quick lane, `HM_RUNNER_QUICK`. Both are
+`"ubuntu-latest"` today. The repository is public, so the fallback while a variable is
+unset is also `ubuntu-latest`, never a self-hosted label: deleting a variable cannot
+send a public repository's job to a host runner (security audit T-43):
 
 ```yaml
-runs-on: ${{ fromJSON(vars.HM_RUNNER || '["self-hosted","heavy"]') }}        # heavy lane
-runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '["self-hosted","quick"]') }}  # quick lane
+runs-on: ${{ fromJSON(vars.HM_RUNNER || '"ubuntu-latest"') }}        # heavy lane
+runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '"ubuntu-latest"') }}  # quick lane
 ```
 
-While the variables are unset, every job runs on exactly the runner it always did.
-`pr-ci` and `site-audit` keep their `ubuntu-latest` choice for the `site` and `skip`
-tiers and read the variables only on their self-hosted arm. Draft pull requests skip
+Pointing a lane at a self-hosted runner is an explicit variable value naming its lane
+label (`["self-hosted","heavy"]`), never a bare `self-hosted`: GitHub matches labels as
+a superset, and a bare request also matches wsl2-runner, the runner reserved (label
+`gms-video`) for the GoMoveShift video suite. `pr-ci` and `site-audit` keep their
+`ubuntu-latest` choice for the `site` and `skip` tiers and read the variables only on
+their other arm. Draft pull requests skip
 all four `pr-ci.yml` jobs (so no build is spent on a PR that cannot merge);
 `ready_for_review` starts the run.
 
@@ -701,11 +702,11 @@ checksummed release, and Node 22 and Python 3.12 come from `setup-node` /
 because `bin/verify-worktree.sh` reads it.
 
 Rollback is the same steps reversed, in this order: flip the repository private first,
-then delete the variables (`gh variable delete HM_RUNNER --repo
-Back-Road-Creative/headlessmode`, likewise `HM_RUNNER_QUICK`). Deleting them while the
-repo is still public would send every job back to a self-hosted lane that refuses it.
+then set each variable to its self-hosted lane (`'["self-hosted","heavy"]'` for
+`HM_RUNNER`, `'["self-hosted","quick"]'` for `HM_RUNNER_QUICK`). Deleting a variable
+no longer moves anything: the unset default is `ubuntu-latest`.
 `HM_PR_CI_RUNNER=self-hosted` still forces `pr-ci`'s site and skip tiers off
-`ubuntu-latest`, onto whatever `HM_RUNNER` names.
+`ubuntu-latest`, onto whatever `HM_RUNNER` names (`ubuntu-latest` while it is unset).
 
 Every job also declares `timeout-minutes`, because GitHub's 360-minute ceiling is
 a hosted-runner property and a self-hosted job that hangs holds its runner until
@@ -716,8 +717,8 @@ from the job's own observed durations: 10 minutes for the three short jobs
 35s at their worst) and 30 minutes for the two ~9-minute build jobs (`pr-ci.yml`,
 `deploy-production.yml`). `scripts/test_governance_contract.py` gates both halves:
 every job's `runs-on` must be the exact `HM_RUNNER` / `HM_RUNNER_QUICK` form for its
-lane (no hard-coded `runs-on: [self-hosted, ...]`, no hosted image, no bare
-`self-hosted`, and the unset default must resolve to the lane the job always had), and
+lane (no `self-hosted` anywhere in a `runs-on`, no hard-coded image, and with every
+variable unset each job must resolve to `ubuntu-latest` in every scope tier), and
 none may omit `timeout-minutes`, so a new workflow that forgets either goes red on the PR.
 
 `deploy-staging.yml` builds the shared `deploy/staging` preview branch and runs
@@ -762,7 +763,7 @@ Lighthouse) run in a separate `site-audit` job (`PR CI site audit`), not in
 `pr-ci`: they were 9-11.5 of each 21-26 minute job and all of it held one heavy
 runner. `pr-ci` builds the site and uploads `public/` as the one-day `site-public`
 artifact; `site-audit` needs it, downloads it, and runs on the same hosted tiers
-(`site`, `skip`) or the idle `[self-hosted, quick]` lane, never `heavy`.
+(`site`, `skip`) or the quick lane, `HM_RUNNER_QUICK`, never `heavy`.
 
 `pr-ci.yml` runs only for a pull request whose base is `master`, the integration
 branch. A stacked child (base = another feature branch) is skipped until it is

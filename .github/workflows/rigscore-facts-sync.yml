@@ -35,7 +35,7 @@ permissions:
 
 jobs:
   sync:
-    runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '["self-hosted","quick"]') }}
+    runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '"ubuntu-latest"') }}
     # 31 recorded runs: p50 5s, max 18s. Same 10-minute `quick`-lane bound as
     # drift-sentinel.yml — both are a handful of API calls on a shared runner.
     timeout-minutes: 10

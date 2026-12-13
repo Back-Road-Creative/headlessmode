@@ -11,23 +11,23 @@ name: PR CI
 # `ubuntu-latest`, so they no longer queue behind wsl2-runner-3, the only runner the
 # `heavy` label reaches and one shared with other repos' heavy jobs (website PRs
 # waited a median 84 min, p90 313, for a job that executes in about 30). `full`, and
-# any empty or unknown scope, stay on `[self-hosted, heavy]`. The expression matches
+# any empty or unknown scope, run on the HM_RUNNER lane. The expression matches
 # the two hosted tiers by name rather than testing `!= 'full'`, so a scope the job
-# cannot name never reaches a hosted runner. Hosted minutes are the Free plan's
+# cannot name never takes the early hosted arm. Hosted minutes are the Free plan's
 # standard-runner allowance (org budget $0, further usage prevented): a used-up
 # allowance stops jobs, it never bills them, and in 2026-08 hosted jobs here never
 # started at all ("recent account payments have failed"; that is why a0d2d1af moved
 # the repo to self-hosted on 2026-08-28). The repository variable
-# HM_PR_CI_RUNNER=self-hosted forces every tier back to `[self-hosted, heavy]` with no
-# code change, and the job id, name and check names are the same on both. The lane
-# label stays required on the self-hosted side: a bare `runs-on: self-hosted` also
+# HM_PR_CI_RUNNER=self-hosted sends every tier to the HM_RUNNER lane with no code
+# change, and the job id, name and check names are the same on both. A self-hosted
+# lane is an explicit variable value naming its label (a bare `self-hosted` also
 # matches wsl2-runner, reserved (label `gms-video`) for the 25-30 minute GoMoveShift
-# video suite. scripts/test_governance_contract.py pins this exact expression on this
+# video suite). scripts/test_governance_contract.py pins this exact expression on this
 # job only. Every other job, here and in every workflow, takes its runner from the
 # repository variable HM_RUNNER (heavy lane) or HM_RUNNER_QUICK (quick lane), a JSON
-# string or array, and falls back to the same self-hosted lane while it is unset; the
-# self-hosted arm above reads HM_RUNNER too. The cut-over to GitHub-hosted runners
-# (README, "CI runners") is setting those two variables, with no code change.
+# string or array. The repo is public, so with a variable unset every job falls back
+# to `ubuntu-latest`, never to a host runner (security audit T-43); the arm above
+# reads HM_RUNNER too. Both variables are `ubuntu-latest` today (README, "CI runners").
 # Draft pull requests skip all four jobs; `ready_for_review` starts the run.
 # That reintroduces the fork-PR hazard flagged by audit finding
 # I-runner-hazard: if this repo is ever made public, a pull_request-
@@ -97,7 +97,7 @@ jobs:
   scope:
     # A skipped edit run must not reuse the real run's check name.
     name: ${{ (github.event.action == 'edited' && !github.event.changes.base) && 'PR CI scope (edit, not re-run)' || 'PR CI scope' }}
-    runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '["self-hosted","quick"]') }}
+    runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '"ubuntu-latest"') }}
     timeout-minutes: 10
     # A stacked child skips every job (see pr-ci below), not only pr-ci.
     if: (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'master' && github.event.pull_request.draft == false)) && !(github.event.action == 'edited' && !github.event.changes.base)
@@ -133,7 +133,7 @@ jobs:
     # A skipped edit run must not reuse the real run's check name.
     name: ${{ (github.event.action == 'edited' && !github.event.changes.base) && 'PR CI (build + validate) (edit, not re-run)' || 'PR CI (build + validate)' }}
     needs: scope
-    runs-on: ${{ contains(fromJSON('["site", "skip"]'), needs.scope.outputs.qcm_scope) && vars.HM_PR_CI_RUNNER != 'self-hosted' && 'ubuntu-latest' || fromJSON(vars.HM_RUNNER || '["self-hosted","heavy"]') }}
+    runs-on: ${{ contains(fromJSON('["site", "skip"]'), needs.scope.outputs.qcm_scope) && vars.HM_PR_CI_RUNNER != 'self-hosted' && 'ubuntu-latest' || fromJSON(vars.HM_RUNNER || '"ubuntu-latest"') }}
     # Two tiers from the `scope` job. `full` (any change outside content-only
     # paths, or any path it cannot classify): everything below, 32 Lighthouse
     # URLs. `narrow` (only content/**/*.md, static/img|og, root *.md): Lighthouse
@@ -497,7 +497,7 @@ jobs:
     # A skipped edit run must not reuse the real run's check name.
     name: ${{ (github.event.action == 'edited' && !github.event.changes.base) && 'PR CI site audit (edit, not re-run)' || 'PR CI site audit' }}
     needs: [scope, pr-ci]
-    runs-on: ${{ contains(fromJSON('["site", "skip"]'), needs.scope.outputs.qcm_scope) && vars.HM_PR_CI_RUNNER != 'self-hosted' && 'ubuntu-latest' || fromJSON(vars.HM_RUNNER_QUICK || '["self-hosted","quick"]') }}
+    runs-on: ${{ contains(fromJSON('["site", "skip"]'), needs.scope.outputs.qcm_scope) && vars.HM_PR_CI_RUNNER != 'self-hosted' && 'ubuntu-latest' || fromJSON(vars.HM_RUNNER_QUICK || '"ubuntu-latest"') }}
     timeout-minutes: 30
     if: (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'master' && github.event.pull_request.draft == false)) && !(github.event.action == 'edited' && !github.event.changes.base)
     steps:
@@ -694,7 +694,7 @@ jobs:
     # A skipped edit run must not reuse the real run's check name.
     name: ${{ (github.event.action == 'edited' && !github.event.changes.base) && 'PR CI result (edit, not re-run)' || 'PR CI result' }}
     needs: [scope, pr-ci, site-audit]
-    runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '["self-hosted","quick"]') }}
+    runs-on: ${{ fromJSON(vars.HM_RUNNER_QUICK || '"ubuntu-latest"') }}
     timeout-minutes: 5
     # Same base gate as scope and pr-ci: on a stacked child all four skip, so this
     # job cannot report a skipped pr-ci or site-audit as red.

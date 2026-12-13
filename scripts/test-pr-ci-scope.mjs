@@ -18,7 +18,7 @@ function job(name) {
 }
 
 test('scope job runs on quick', () => {
-  assert.match(job('scope'), /runs-on: \$\{\{ fromJSON\(vars\.HM_RUNNER_QUICK \|\| '\[\"self-hosted\",\"quick\"\]'\) \}\}/);
+  assert.match(job('scope'), /runs-on: \$\{\{ fromJSON\(vars\.HM_RUNNER_QUICK \|\| '\"ubuntu-latest\"'\) \}\}/);
 });
 
 test('pr-ci keeps its required name and needs scope', () => {
@@ -27,7 +27,7 @@ test('pr-ci keeps its required name and needs scope', () => {
   // concurrency group, every job skipped) takes another, so it never shadows it.
   assert.match(b, /^    name: \$\{\{ \(github\.event\.action == 'edited' && !github\.event\.changes\.base\) && 'PR CI \(build \+ validate\) \(edit, not re-run\)' \|\| 'PR CI \(build \+ validate\)' \}\}$/m);
   assert.match(b, /^    needs: scope$/m);
-  assert.match(b, /runs-on: \$\{\{ contains\(fromJSON\('\["site", "skip"\]'\), needs\.scope\.outputs\.qcm_scope\) && vars\.HM_PR_CI_RUNNER != 'self-hosted' && 'ubuntu-latest' \|\| fromJSON\(vars\.HM_RUNNER \|\| '\[\"self-hosted\",\"heavy\"\]'\) \}\}/);
+  assert.match(b, /runs-on: \$\{\{ contains\(fromJSON\('\["site", "skip"\]'\), needs\.scope\.outputs\.qcm_scope\) && vars\.HM_PR_CI_RUNNER != 'self-hosted' && 'ubuntu-latest' \|\| fromJSON\(vars\.HM_RUNNER \|\| '\"ubuntu-latest\"'\) \}\}/);
 });
 
 test('result guard fails on cancelled, skipped or failure', () => {
@@ -210,9 +210,9 @@ test('evidence step: scope tier is an explicit input and the named files are req
 
 test('required check names, runners and job ids are unchanged', () => {
   assert.deepEqual([...wf.matchAll(/^  ([a-z][a-z0-9-]*):\n/gm)].map((m) => m[1]).filter((j) => ['scope', 'pr-ci', 'site-audit', 'result'].includes(j)), ['scope', 'pr-ci', 'site-audit', 'result']);
-  assert.match(job('pr-ci'), /^    runs-on: \$\{\{ .*fromJSON\(vars\.HM_RUNNER \|\| '\[\"self-hosted\",\"heavy\"\]'\) \}\}$/m);
-  assert.match(job('scope'), /runs-on: \$\{\{ fromJSON\(vars\.HM_RUNNER_QUICK \|\| '\[\"self-hosted\",\"quick\"\]'\) \}\}/);
-  assert.match(job('result'), /runs-on: \$\{\{ fromJSON\(vars\.HM_RUNNER_QUICK \|\| '\[\"self-hosted\",\"quick\"\]'\) \}\}/);
+  assert.match(job('pr-ci'), /^    runs-on: \$\{\{ .*fromJSON\(vars\.HM_RUNNER \|\| '\"ubuntu-latest\"'\) \}\}$/m);
+  assert.match(job('scope'), /runs-on: \$\{\{ fromJSON\(vars\.HM_RUNNER_QUICK \|\| '\"ubuntu-latest\"'\) \}\}/);
+  assert.match(job('result'), /runs-on: \$\{\{ fromJSON\(vars\.HM_RUNNER_QUICK \|\| '\"ubuntu-latest\"'\) \}\}/);
 });
 
 test('pr-ci hosted placement is limited to the site and skip tiers', () => {
@@ -234,7 +234,7 @@ test('the J11 3D screenshot upload cannot fail a passing build', () => {
 test('site-audit takes the browser and link audits off pr-ci and needs it', () => {
   const b = job('site-audit');
   assert.match(b, /^    needs: \[scope, pr-ci\]$/m);
-  assert.match(b, /^    runs-on: \$\{\{ .*'ubuntu-latest' \|\| fromJSON\(vars\.HM_RUNNER_QUICK \|\| '\[\"self-hosted\",\"quick\"\]'\) \}\}$/m);
+  assert.match(b, /^    runs-on: \$\{\{ .*'ubuntu-latest' \|\| fromJSON\(vars\.HM_RUNNER_QUICK \|\| '\"ubuntu-latest\"'\) \}\}$/m);
   assert.doesNotMatch(b, /heavy/);
   for (const s of ['Validate links \\(htmltest', 'Validate accessibility \\(pa11y-ci', 'Run Lighthouse CI', 'Select Lighthouse URLs']) {
     assert.match(b, new RegExp(`- name: ${s}`), s);

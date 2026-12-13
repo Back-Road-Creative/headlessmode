@@ -14,6 +14,7 @@ the checks belong in THIS repo, where a violation cannot merge rather than being
 noticed later somewhere else.
 """
 
+import json
 import os
 import re
 
@@ -629,7 +630,7 @@ def test_no_pull_request_workflow_queues_in_a_shared_static_group():
     )
 
 
-# ── every job's runner comes from a repo variable, defaulting to its self-hosted lane ──
+# ── every job's runner comes from a repo variable, defaulting to a GitHub-hosted runner ──
 # The repo left GitHub-hosted runners in a0d2d1af (2026-08-28) for want of
 # purchased minutes, and a self-hosted runner has no job time limit of its own:
 # GitHub's 360-minute ceiling is a hosted-runner property, so a job that hangs
@@ -642,20 +643,21 @@ def test_no_pull_request_workflow_queues_in_a_shared_static_group():
 # Once the repo is public every runner group refuses it, so no self-hosted job
 # would ever start. The cut-over is a switch, not a rewrite: each job reads
 # `vars.HM_RUNNER` (the heavy lane) or `vars.HM_RUNNER_QUICK` (the quick lane), a JSON
-# string or array, and falls back to the named self-hosted lane while the variable
-# is unset. The lane label stays in the fallback because a bare `self-hosted`
-# matches by superset -- including wsl2-runner, reserved (label `gms-video`) for the
-# 25-30 minute GoMoveShift video suite.
+# string or array. The repo is public, so while a variable is unset the job falls
+# back to `ubuntu-latest`, never to a host runner (security audit T-43, SA-005 /
+# SA-021): an unset or deleted variable must not route a public repository's job to
+# the box. Pointing a lane at a self-hosted runner is an explicit variable value.
+HOSTED_FALLBACK = "ubuntu-latest"
 HOSTED_RUNNER_PREFIXES = ("ubuntu", "macos", "windows")
 
 RUNNER_VARS = {"heavy": "HM_RUNNER", "quick": "HM_RUNNER_QUICK"}
 
 
 def _runner_expr(lane):
-    return "${{ fromJSON(vars.%s || '[\"self-hosted\",\"%s\"]') }}" % (RUNNER_VARS[lane], lane)
+    return "${{ fromJSON(vars.%s || '\"ubuntu-latest\"') }}" % RUNNER_VARS[lane]
 
 
-# The lane each job has always asked for; the unset-variable default must stay exactly this.
+# The lane (so the variable) each job reads.
 EXPECTED_LANE = {
     ("deploy-production.yml", "build-validate-deploy"): "heavy",
     ("deploy-staging.yml", "build-deploy"): "heavy",
@@ -679,10 +681,10 @@ SITE_AUDIT_JOB = ("pr-ci.yml", "site-audit")
 _TIERED = (
     "${{ contains(fromJSON('[\"site\", \"skip\"]'), needs.scope.outputs.qcm_scope) "
     "&& vars.HM_PR_CI_RUNNER != 'self-hosted' && 'ubuntu-latest' "
-    "|| fromJSON(vars.%s || '[\"self-hosted\",\"%s\"]') }}"
+    "|| fromJSON(vars.%s || '\"ubuntu-latest\"') }}"
 )
-SITE_AUDIT_RUNS_ON = _TIERED % ("HM_RUNNER_QUICK", "quick")
-PR_CI_RUNS_ON = _TIERED % ("HM_RUNNER", "heavy")
+SITE_AUDIT_RUNS_ON = _TIERED % "HM_RUNNER_QUICK"
+PR_CI_RUNS_ON = _TIERED % "HM_RUNNER"
 
 
 def _workflow_jobs():
@@ -729,28 +731,38 @@ def test_every_job_runs_on_the_runner_variable():
     )
 
 
-def test_unset_runner_variable_resolves_to_the_same_self_hosted_labels_as_before():
-    for (name, job_id), lane in EXPECTED_LANE.items():
-        job = next(j for n, i, j in _workflow_jobs() if (n, i) == (name, job_id))
-        fallback = _eval_pr_ci_runs_on(job["runs-on"], "full")
-        assert fallback == ["self-hosted", lane], (name, job_id, fallback)
-        assert not any(str(x).lower().startswith(HOSTED_RUNNER_PREFIXES) for x in fallback)
+def test_unset_runner_variables_never_reach_a_self_hosted_runner():
+    """T-43: with HM_RUNNER and HM_RUNNER_QUICK unset, EVERY job in this public repo
+    resolves to a GitHub-hosted runner, in every scope tier and whatever
+    HM_PR_CI_RUNNER says -- that knob alone cannot send a job to the box."""
+    jobs = _workflow_jobs()
+    assert jobs, "no workflow declares a job; this test is checking nothing"
+    offenders = []
+    for name, job_id, job in jobs:
+        for scope in ("full", "site", "skip", "", "bogus"):
+            for knob in ("", "self-hosted"):
+                got = _eval_pr_ci_runs_on(job["runs-on"], scope, knob)
+                if got != HOSTED_FALLBACK:
+                    offenders.append(f"{name}:{job_id} scope={scope!r} HM_PR_CI_RUNNER={knob!r} -> {got!r}")
+    assert not offenders, "an unset runner variable routes a job off GitHub-hosted:\n" + "\n".join(offenders)
 
 
 def test_set_runner_variable_replaces_the_lane_everywhere():
     for (name, job_id), lane in EXPECTED_LANE.items():
         job = next(j for n, i, j in _workflow_jobs() if (n, i) == (name, job_id))
-        got = _eval_pr_ci_runs_on(job["runs-on"], "full", **{RUNNER_VARS[lane].lower(): '"ubuntu-latest"'})
-        assert got == "ubuntu-latest", (name, job_id, got)
+        pinned = ["self-hosted", lane]
+        got = _eval_pr_ci_runs_on(job["runs-on"], "full", **{RUNNER_VARS[lane].lower(): json.dumps(pinned)})
+        assert got == pinned, (name, job_id, got)
         other = "heavy" if lane == "quick" else "quick"
         # the other lane's variable must not move this job
-        got = _eval_pr_ci_runs_on(job["runs-on"], "full", **{RUNNER_VARS[other].lower(): '"ubuntu-latest"'})
-        assert got == ["self-hosted", lane], (name, job_id, got)
+        got = _eval_pr_ci_runs_on(job["runs-on"], "full", **{RUNNER_VARS[other].lower(): json.dumps(["self-hosted", other])})
+        assert got == HOSTED_FALLBACK, (name, job_id, got)
 
 
 def test_no_workflow_hard_codes_a_self_hosted_runs_on():
-    """The labels live only in the variable's fallback, so a copy-pasted `runs-on: [self-hosted, ...]`
-    cannot reintroduce a job the cut-over leaves stranded."""
+    """No `runs-on` in this public repo names `self-hosted` -- not hard-coded, not as a
+    variable's fallback (T-43). Only the HM_PR_CI_RUNNER comparison may spell it, and
+    that compares a variable; it names no runner."""
     offenders = []
     for name in sorted(os.listdir(WORKFLOWS_DIR)):
         if not name.endswith((".yml", ".yaml")):
@@ -759,7 +771,7 @@ def test_no_workflow_hard_codes_a_self_hosted_runs_on():
             for lineno, line in enumerate(fh, 1):
                 if line.lstrip().startswith("#"):
                     continue
-                if re.search(r"runs-on:\s*\[?\s*['\"]?self-hosted", line) or "fromJSON('[\"self-hosted\"" in line:
+                if "runs-on" in line and "self-hosted" in line.replace("vars.HM_PR_CI_RUNNER != 'self-hosted'", ""):
                     offenders.append(f"{name}:{lineno}: {line.strip()}")
     assert not offenders, "hard-coded self-hosted runs-on:\n" + "\n".join(offenders)
 
@@ -1293,7 +1305,7 @@ def test_post_deploy_smoke_pins_this_commit_and_is_fatal():
     assert step.get("timeout-minutes") and int(step["timeout-minutes"]) <= 30
 
 
-# ── pr-ci placement: hosted for the site and skip tiers, self-hosted otherwise ──
+# ── pr-ci placement: hosted for the site and skip tiers, the HM_RUNNER lane otherwise ──
 def _eval_pr_ci_runs_on(expr, scope, runner_var="", hm_runner="", hm_runner_quick=""):
     """Evaluate a runs-on expression the way Actions does, for the shapes this repo uses:
     contains(fromJSON('[...]'), x), fromJSON(vars.X || '[...]'), `!=` and `&&` / `||` over
@@ -1329,19 +1341,23 @@ def test_pr_ci_runner_tiers_use_exactly_the_pinned_expression():
     assert _pr_ci_job().get("runs-on") == PR_CI_RUNS_ON
 
 
-def test_pr_ci_runner_site_and_skip_go_hosted_everything_else_self_hosted():
+def test_pr_ci_runner_site_and_skip_go_hosted_everything_else_follows_hm_runner():
     expr = _pr_ci_job()["runs-on"]
-    assert _eval_pr_ci_runs_on(expr, "site") == "ubuntu-latest"
-    assert _eval_pr_ci_runs_on(expr, "skip") == "ubuntu-latest"
     heavy = ["self-hosted", "heavy"]
+    assert _eval_pr_ci_runs_on(expr, "site", hm_runner=json.dumps(heavy)) == "ubuntu-latest"
+    assert _eval_pr_ci_runs_on(expr, "skip", hm_runner=json.dumps(heavy)) == "ubuntu-latest"
     for scope in ("full", "", "bogus", "SITE-ish", "narrow"):
-        assert _eval_pr_ci_runs_on(expr, scope) == heavy, scope
+        assert _eval_pr_ci_runs_on(expr, scope, hm_runner=json.dumps(heavy)) == heavy, scope
+        assert _eval_pr_ci_runs_on(expr, scope) == HOSTED_FALLBACK, scope
 
 
-def test_pr_ci_runner_variable_forces_every_tier_back_to_self_hosted():
+def test_pr_ci_runner_variable_sends_every_tier_to_the_hm_runner_lane():
     expr = _pr_ci_job()["runs-on"]
+    heavy = ["self-hosted", "heavy"]
     for scope in ("site", "skip", "full", ""):
-        assert _eval_pr_ci_runs_on(expr, scope, "self-hosted") == ["self-hosted", "heavy"], scope
+        assert _eval_pr_ci_runs_on(expr, scope, "self-hosted", hm_runner=json.dumps(heavy)) == heavy, scope
+        # the knob alone, HM_RUNNER unset, still lands on a hosted runner
+        assert _eval_pr_ci_runs_on(expr, scope, "self-hosted") == HOSTED_FALLBACK, scope
 
 
 def test_runner_guard_still_rejects_bare_hosted_labels(tmp_path, monkeypatch):
@@ -1374,12 +1390,12 @@ def test_runner_guard_still_rejects_bare_hosted_labels(tmp_path, monkeypatch):
     assert run({"pr-ci.yml": exact.replace("pr-ci:", "other:")}) is not None
 
 
-def test_deploy_production_defaults_to_self_hosted_heavy():
+def test_deploy_production_reads_the_heavy_lane_and_defaults_to_hosted():
     with open(os.path.join(WORKFLOWS_DIR, "deploy-production.yml"), encoding="utf-8") as fh:
         doc = yaml.safe_load(fh)
     for job_id, job in doc["jobs"].items():
         assert job["runs-on"] == _runner_expr("heavy"), f"deploy-production.yml:{job_id}"
-        assert _eval_pr_ci_runs_on(job["runs-on"], "full") == ["self-hosted", "heavy"]
+        assert _eval_pr_ci_runs_on(job["runs-on"], "full") == HOSTED_FALLBACK
 
 
 def test_pr_ci_hosted_chrome_step_runs_only_on_a_hosted_runner():
@@ -1508,12 +1524,16 @@ def test_site_audit_runner_follows_pr_ci_hosted_tiers_and_never_takes_heavy():
     audit = _pr_ci_doc()["jobs"]["site-audit"]
     assert audit["runs-on"] == SITE_AUDIT_RUNS_ON
     expr = audit["runs-on"]
-    assert _eval_pr_ci_runs_on(expr, "site") == "ubuntu-latest"
-    assert _eval_pr_ci_runs_on(expr, "skip") == "ubuntu-latest"
+    quick = ["self-hosted", "quick"]
+    assert _eval_pr_ci_runs_on(expr, "site", hm_runner_quick=json.dumps(quick)) == "ubuntu-latest"
+    assert _eval_pr_ci_runs_on(expr, "skip", hm_runner_quick=json.dumps(quick)) == "ubuntu-latest"
     for scope in ("full", "", "bogus", "narrow"):
-        assert _eval_pr_ci_runs_on(expr, scope) == ["self-hosted", "quick"], scope
+        assert _eval_pr_ci_runs_on(expr, scope, hm_runner_quick=json.dumps(quick)) == quick, scope
+        assert _eval_pr_ci_runs_on(expr, scope) == HOSTED_FALLBACK, scope
     for scope in ("site", "skip", "full"):
-        assert _eval_pr_ci_runs_on(expr, scope, "self-hosted") == ["self-hosted", "quick"], scope
+        assert _eval_pr_ci_runs_on(expr, scope, "self-hosted", hm_runner_quick=json.dumps(quick)) == quick, scope
+    # HM_RUNNER (the heavy lane) never moves the audit
+    assert _eval_pr_ci_runs_on(expr, "full", hm_runner=json.dumps(["self-hosted", "heavy"])) == HOSTED_FALLBACK
     assert "heavy" not in expr
 
 

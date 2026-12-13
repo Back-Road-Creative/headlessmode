@@ -66,7 +66,7 @@ permissions:
 jobs:
   build-deploy:
     name: Build + deploy staging preview
-    runs-on: ${{ fromJSON(vars.HM_RUNNER || '["self-hosted","heavy"]') }}
+    runs-on: ${{ fromJSON(vars.HM_RUNNER || '"ubuntu-latest"') }}
     # 44 recorded runs: p50 20s, max 32s. It builds and pushes the preview and
     # runs none of the validation suites, so it is a `quick`-shaped job on the
     # `heavy` lane; 10 minutes is ~19x its worst observed run.
